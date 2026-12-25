@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+db.sqlite3
+staticfiles/
+media/
+
+# Environment
+.env
+
+# Frontend
+node_modules/
+dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local server runtime
+*.log
+server.pid
+
+# Capacitor/Android local
+frontend/android/local.properties
