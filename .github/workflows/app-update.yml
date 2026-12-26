@@ -65,10 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk familyledger-android-v1.0.apk
           gh release view android-v1.0 --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create android-v1.0 --repo "${{ github.repository }}" \
               --title "Family Ledger Android APK" \
               --notes "Auto-built by GitHub Actions."
-          gh release upload android-v1.0 \
-            "frontend/android/app/build/outputs/apk/debug/app-debug.apk#familyledger-android-v1.0.apk" \
-            --clobber --repo "${{ github.repository }}"
+          gh release delete-asset android-v1.0 app-debug.apk --repo "${{ github.repository }}" -y >/dev/null 2>&1 || true
+          gh release upload android-v1.0 familyledger-android-v1.0.apk --clobber --repo "${{ github.repository }}"
