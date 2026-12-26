@@ -96,6 +96,39 @@ export interface AuditEntry {
 export type Query = Record<string, string | number | boolean | undefined | null>;
 
 const CSRF_COOKIE = "familyledger_csrftoken";
+const API_BASE_KEY = "familyledger_api_base";
+const TOKEN_KEY = "familyledger_token";
+
+export function defaultApiBase(): string {
+  return import.meta.env.VITE_API_BASE || "/api";
+}
+
+export function getApiBase(): string {
+  return (localStorage.getItem(API_BASE_KEY) || defaultApiBase()).replace(/\/+$/, "");
+}
+
+export function setApiBase(value: string): void {
+  const cleaned = value.trim().replace(/\/+$/, "");
+  if (cleaned && cleaned !== defaultApiBase()) localStorage.setItem(API_BASE_KEY, cleaned);
+  else localStorage.removeItem(API_BASE_KEY);
+}
+
+/** True when the app talks to a separate server (Android APK / remote API). */
+export function isRemoteApi(): boolean {
+  return /^https?:\/\//i.test(getApiBase());
+}
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(value: string): void {
+  localStorage.setItem(TOKEN_KEY, value);
+}
+
+export function clearToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
 
 function getCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
@@ -125,8 +158,13 @@ export function query(params: Query): string {
 
 async function request<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   const method = options.method ?? "GET";
+  const base = getApiBase();
+  const remote = /^https?:\/\//i.test(base);
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+  if (remote) {
+    const token = getToken();
+    if (token) headers.Authorization = `Token ${token}`;
+  } else if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
     const token = getCookie(CSRF_COOKIE);
     if (token) headers["X-CSRFToken"] = token;
   }
@@ -135,11 +173,11 @@ async function request<T>(path: string, options: { method?: string; body?: unkno
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${base}${path}`, {
     method,
     headers,
     body,
-    credentials: "same-origin",
+    credentials: remote ? "omit" : "same-origin",
   });
   if (response.status === 204) return undefined as T;
   const type = response.headers.get("content-type") ?? "";
@@ -177,10 +215,15 @@ export function duplicateListFromError(error: unknown): Deposit[] {
   return [];
 }
 
+export type LoginResult = User & { token?: string };
+
 export const api = {
   csrf: () => request<void>("/auth/csrf/"),
   login: (username: string, password: string) =>
-    request<User>("/auth/login/", { method: "POST", body: { username, password } }),
+    request<LoginResult>(isRemoteApi() ? "/auth/token/" : "/auth/login/", {
+      method: "POST",
+      body: { username, password },
+    }),
   logout: () => request<void>("/auth/logout/", { method: "POST" }),
   me: () => request<User>("/auth/me/"),
   changePassword: (current_password: string, new_password: string) =>
@@ -205,7 +248,15 @@ export const api = {
   checkDuplicates: (amount: string, date: string, exclude?: string) =>
     request<{ count: number; results: Deposit[] }>(`/deposits/duplicates/${query({ amount, date, exclude })}`),
   audit: (depositId: string) => request<Page<AuditEntry>>(`/audit/${query({ deposit: depositId, page_size: 50 })}`),
-  exportUrl: (kind: "pdf" | "excel", params: Query) => `/api/reports/export/${kind}/${query(params)}`,
+  exportUrl: (kind: "pdf" | "excel", params: Query) => {
+    const base = getApiBase();
+    const auth: Query = {};
+    if (/^https?:\/\//i.test(base)) {
+      const token = getToken();
+      if (token) auth.api_token = token;
+    }
+    return `${base}/reports/export/${kind}/${query({ ...params, ...auth })}`;
+  },
 };
 
 export function money(value: string | number, withCurrency = true): string {

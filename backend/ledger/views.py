@@ -1,17 +1,21 @@
+import json
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDay, TruncMonth, TruncWeek, TruncYear
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import mixins, status, viewsets
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
@@ -69,6 +73,9 @@ class LoginView(APIView):
 
     @method_decorator(csrf_protect)
     def post(self, request):
+        return self._login(request)
+
+    def _login(self, request, issue_token=False):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = authenticate(
@@ -84,11 +91,24 @@ class LoginView(APIView):
         if not user.is_active:
             return Response({"detail": "This account is disabled."}, status=status.HTTP_403_FORBIDDEN)
         login(request, user)
-        return Response(UserSerializer(user).data)
+        data = UserSerializer(user).data
+        if issue_token:
+            token, _ = Token.objects.get_or_create(user=user)
+            data["token"] = token.key
+        return Response(data)
+
+
+class TokenLoginView(LoginView):
+    """Cross-origin login for the Android APK: no CSRF, returns a Bearer token."""
+
+    def post(self, request):
+        return self._login(request, issue_token=True)
 
 
 class LogoutView(APIView):
     def post(self, request):
+        if isinstance(request.auth, Token):
+            request.auth.delete()
         logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -540,8 +560,19 @@ class SummaryView(APIView):
         )
 
 
+class QueryTokenAuthentication(TokenAuthentication):
+    """Lets export downloads opened directly by the browser pass ?api_token=."""
+
+    def authenticate(self, request):
+        token = request.query_params.get("api_token")
+        if not token:
+            return None
+        return self.authenticate_credentials(token)
+
+
 class ExportView(APIView):
     file_format = None
+    authentication_classes = [TokenAuthentication, QueryTokenAuthentication, SessionAuthentication]
 
     def get(self, request):
         qs = filter_deposits(_family_deposits(request.user), request.query_params).order_by("date", "created_at")
@@ -585,3 +616,33 @@ class AuditListView(APIView):
         items = page.paginate_queryset(qs, request, view=self)
         serializer = AuditLogSerializer(items, many=True)
         return page.get_paginated_response(serializer.data)
+
+
+# ---------------------------------------------------------------------------
+# Android app self-update (Capacitor APK)
+# ---------------------------------------------------------------------------
+class UpdateManifestView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        manifest = settings.UPDATE_DIR / "manifest.json"
+        if not manifest.is_file():
+            raise NotFound("No update has been published yet.")
+        return Response(json.loads(manifest.read_text(encoding="utf-8")))
+
+
+class UpdateApkView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        apk = settings.UPDATE_DIR / "app.apk"
+        if not apk.is_file():
+            raise Http404("No APK has been published yet.")
+        return FileResponse(
+            apk.open("rb"),
+            as_attachment=True,
+            filename="familyledger-android.apk",
+            content_type="application/vnd.android.package-archive",
+        )

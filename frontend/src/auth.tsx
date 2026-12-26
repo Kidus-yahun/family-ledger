@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { api } from "./api";
+import { api, clearToken, getToken, isRemoteApi, setToken } from "./api";
 import type { User } from "./api";
 
 interface AuthContextValue {
@@ -21,10 +21,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
+        if (isRemoteApi()) {
+          if (!getToken()) return;
+          const me = await api.me();
+          if (!cancelled) setUser(me);
+          return;
+        }
         await api.csrf();
         const me = await api.me();
         if (!cancelled) setUser(me);
       } catch {
+        if (isRemoteApi()) clearToken();
         if (!cancelled) setUser(null);
       } finally {
         if (!cancelled) setLoading(false);
@@ -36,7 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    const me = await api.login(username, password);
+    const result = await api.login(username, password);
+    const { token, ...me } = result;
+    if (token) setToken(token);
     setUser(me);
   }, []);
 
@@ -44,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } finally {
+      clearToken();
       setUser(null);
     }
   }, []);

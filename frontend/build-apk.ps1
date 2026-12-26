@@ -1,12 +1,11 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$ServerUrl,
-    [string]$OutputDir = "dist-apk"
+    [string]$ApiBase = "",
+    [string]$Notes = "Manual build"
 )
 
 $ErrorActionPreference = "Stop"
 
-$frontend = Split-Path -Parent $MyInvocation.MyCommand.Path
+$frontend = $PSScriptRoot
 $jdk21 = "C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot"
 $sdk = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 
@@ -16,19 +15,11 @@ if (-not (Test-Path $sdk)) { throw "Android SDK not found at $sdk" }
 $env:JAVA_HOME = $jdk21
 $env:ANDROID_HOME = $sdk
 $env:ANDROID_SDK_ROOT = $sdk
-$env:CAPACITOR_SERVER_URL = $ServerUrl.TrimEnd("/")
-
-$manifest = Join-Path $frontend "android\app\src\main\AndroidManifest.xml"
-$manifestText = Get-Content $manifest -Raw
-if ($ServerUrl.StartsWith("http://")) {
-    if ($manifestText -notmatch "usesCleartextTraffic") {
-        $manifestText = $manifestText -replace "(<application\s)", "`$1`n        android:usesCleartextTraffic=`"true`""
-        Set-Content $manifest -Value $manifestText -Encoding UTF8 -NoNewline
-    }
-} elseif ($manifestText -match "usesCleartextTraffic") {
-    $manifestText = $manifestText -replace "\s*android:usesCleartextTraffic=`"true`"", ""
-    Set-Content $manifest -Value $manifestText -Encoding UTF8 -NoNewline
+if (-not $ApiBase) {
+    $ApiBase = if ($env:VITE_API_BASE) { $env:VITE_API_BASE } else { "http://192.168.1.9:8000/api" }
 }
+$env:VITE_API_BASE = $ApiBase.TrimEnd("/")
+Write-Output "Bundling web UI; default API server = $env:VITE_API_BASE"
 
 Push-Location $frontend
 try {
@@ -47,13 +38,10 @@ try {
         throw "Gradle build failed"
     }
 
-    $apk = Join-Path $frontend "android\app\build\outputs\apk\debug\app-debug.apk"
-    if (-not (Test-Path $apk)) { throw "APK not found at $apk" }
-    $out = Join-Path $frontend $OutputDir
-    New-Item -ItemType Directory -Force -Path $out | Out-Null
-    $target = Join-Path $out "FamilyLedger.apk"
-    Copy-Item $apk $target -Force
-    Write-Output "APK built: $target"
+    if ($Notes -eq "Manual build") { $Notes = "Family Ledger Android app update." }
+    node scripts/prepare-update.mjs $Notes
+    if ($LASTEXITCODE -ne 0) { throw "Publish step failed" }
+    Write-Output "APK built and published."
 } finally {
     Pop-Location
 }

@@ -1,6 +1,10 @@
+import json
+import tempfile
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -37,7 +41,7 @@ class BaseLedgerTest(APITestCase):
 class AuthTests(BaseLedgerTest):
     def test_anonymous_cannot_access_api(self):
         response = self.client.get("/api/deposits/")
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn(response.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
 
     def test_login_and_me(self):
         response = self.client.post("/api/auth/login/", {"username": "father", "password": "StrongPass123!"})
@@ -55,7 +59,10 @@ class AuthTests(BaseLedgerTest):
         self.client.force_login(self.father)
         response = self.client.post("/api/auth/logout/")
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertEqual(self.client.get("/api/auth/me/").status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn(
+            self.client.get("/api/auth/me/").status_code,
+            (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+        )
 
     def test_change_password(self):
         self.client.force_login(self.father)
@@ -333,3 +340,73 @@ class ExportTests(BaseLedgerTest):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         ids = {entry["deposit_id"] for entry in response.data["results"]}
         self.assertNotIn(str(other.id), ids)
+
+class MobileAuthTests(BaseLedgerTest):
+    def login_token(self, username="father"):
+        response = self.client.post("/api/auth/token/", {"username": username, "password": "StrongPass123!"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data["token"]
+
+    def test_login_returns_token_and_token_authenticates(self):
+        token = self.login_token()
+        self.assertTrue(token)
+        self.client.cookies.clear()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        me = self.client.get("/api/auth/me/")
+        self.assertEqual(me.status_code, status.HTTP_200_OK)
+        self.assertEqual(me.data["username"], "father")
+        created = self.client.post("/api/deposits/", {"amount": "10.00", "date": self.today.isoformat()})
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+
+    def test_token_logout_invalidates_token(self):
+        token = self.login_token()
+        self.client.cookies.clear()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        self.assertEqual(self.client.post("/api/auth/logout/").status_code, status.HTTP_204_NO_CONTENT)
+        me = self.client.get("/api/auth/me/")
+        self.assertIn(me.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+
+    def test_export_accepts_token_query_param(self):
+        self.deposit(amount=Decimal("123.45"), description="Export me")
+        token = self.login_token()
+        self.client.cookies.clear()
+        self.client.credentials()
+        response = self.client.get(f"/api/reports/export/pdf/?api_token={token}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_cors_preflight_allows_capacitor_origin(self):
+        response = self.client.options(
+            "/api/auth/login/",
+            HTTP_ORIGIN="http://localhost",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,content-type",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Access-Control-Allow-Origin"], "http://localhost")
+
+
+class UpdateEndpointTests(BaseLedgerTest):
+    def test_manifest_missing_returns_404(self):
+        with tempfile.TemporaryDirectory() as tmp, override_settings(UPDATE_DIR=Path(tmp) / "missing"):
+            response = self.client.get("/api/update/manifest/")
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+            apk = self.client.get("/api/update/app.apk/")
+            self.assertEqual(apk.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_published_update_is_public(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            update_dir = Path(tmp)
+            (update_dir / "manifest.json").write_text(
+                json.dumps({"version": "9.9.9", "url": "/api/update/app.apk/"}),
+                encoding="utf-8",
+            )
+            (update_dir / "app.apk").write_bytes(b"PK-fake-apk")
+            with override_settings(UPDATE_DIR=update_dir):
+                manifest = self.client.get("/api/update/manifest/")
+                self.assertEqual(manifest.status_code, status.HTTP_200_OK)
+                self.assertEqual(manifest.data["version"], "9.9.9")
+                apk = self.client.get("/api/update/app.apk/")
+                self.assertEqual(apk.status_code, status.HTTP_200_OK)
+                self.assertEqual(apk["Content-Type"], "application/vnd.android.package-archive")
+                self.assertEqual(b"".join(apk.streaming_content), b"PK-fake-apk")

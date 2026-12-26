@@ -14,6 +14,9 @@ from .views import (
     MembersView,
     MeView,
     SummaryView,
+    TokenLoginView,
+    UpdateApkView,
+    UpdateManifestView,
 )
 
 router = DefaultRouter()
@@ -22,6 +25,7 @@ router.register("deposits", DepositViewSet, basename="deposit")
 urlpatterns = [
     path("auth/csrf/", CsrfView.as_view(), name="auth-csrf"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/token/", TokenLoginView.as_view(), name="auth-token"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/me/", MeView.as_view(), name="auth-me"),
     path("auth/password/", ChangePasswordView.as_view(), name="auth-password"),
@@ -31,5 +35,7 @@ urlpatterns = [
     path("reports/export/pdf/", ExportPdfView.as_view(), name="export-pdf"),
     path("reports/export/excel/", ExportExcelView.as_view(), name="export-excel"),
     path("audit/", AuditListView.as_view(), name="audit-list"),
+    path("update/manifest/", UpdateManifestView.as_view(), name="update-manifest"),
+    path("update/app.apk/", UpdateApkView.as_view(), name="update-apk"),
     path("", include(router.urls)),
 ]

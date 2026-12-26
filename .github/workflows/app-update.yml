@@ -1,0 +1,74 @@
+﻿name: Build app update
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Build web app (bundled into the APK)
+        working-directory: frontend
+        env:
+          VITE_API_BASE: ${{ vars.VITE_API_BASE || 'http://192.168.1.9:8000/api' }}
+        run: npm run build
+
+      - name: Copy web assets into Android project
+        working-directory: frontend
+        run: npx cap sync android
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Build Android APK
+        working-directory: frontend/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Publish update files
+        working-directory: frontend
+        env:
+          NOTES: ${{ github.event.head_commit.message || 'Family Ledger Android app update.' }}
+        run: node scripts/prepare-update.mjs "$NOTES"
+
+      - name: Commit update files back to the repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/update frontend/dist-apk
+          if git diff --cached --quiet; then
+            echo "Update files unchanged"
+          else
+            git commit -m "chore: publish app update"
+            git push
+          fi
+
+      - name: Upload APK to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view android-v1.0 --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create android-v1.0 --repo "${{ github.repository }}" \
+              --title "Family Ledger Android APK" \
+              --notes "Auto-built by GitHub Actions."
+          gh release upload android-v1.0 \
+            "frontend/android/app/build/outputs/apk/debug/app-debug.apk#familyledger-android-v1.0.apk" \
+            --clobber --repo "${{ github.repository }}"

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { describeError } from "../api";
+import { defaultApiBase, describeError, getApiBase, setApiBase } from "../api";
 import { useAuth } from "../auth";
 import { EyeIcon, EyeOffIcon, LockIcon, ShieldIcon, UserIcon } from "../icons";
 import { Button, Field } from "../ui";
@@ -14,8 +14,25 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [server, setServer] = useState(getApiBase());
+  const [serverError, setServerError] = useState<string | null>(null);
 
   if (!loading && user) return <Navigate to="/" replace />;
+
+  function saveServer() {
+    const value = server.trim().replace(/\/+$/, "");
+    if (!/^(https?:\/\/|\/)/i.test(value)) {
+      setServerError("Enter an address like http://192.168.1.9:8000/api");
+      return;
+    }
+    setApiBase(value);
+    window.location.reload();
+  }
+
+  function resetServer() {
+    setApiBase("");
+    window.location.reload();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -137,6 +154,39 @@ export function LoginPage() {
             Forgotten your password? Ask the family member who manages the accounts to reset it from the admin
             page.
           </p>
+
+          <details className="login-server">
+            <summary>Server connection</summary>
+            <p className="login-server-hint">
+              The app connects to your family&apos;s server. Change this only if it cannot reach your records.
+            </p>
+            <div className="login-server-row">
+              <input
+                className="input"
+                value={server}
+                onChange={(event) => {
+                  setServer(event.target.value);
+                  setServerError(null);
+                }}
+                placeholder="http://192.168.1.9:8000/api"
+                aria-label="Server address"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              <Button type="button" variant="secondary" size="sm" onClick={saveServer}>
+                Save
+              </Button>
+            </div>
+            {serverError ? (
+              <div className="form-error" role="alert">
+                <span>{serverError}</span>
+              </div>
+            ) : null}
+            <button type="button" className="link-btn login-server-reset" onClick={resetServer}>
+              Use default ({defaultApiBase()})
+            </button>
+          </details>
         </form>
       </section>
     </div>

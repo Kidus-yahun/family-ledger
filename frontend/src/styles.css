@@ -2203,3 +2203,96 @@ svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Server connection (login) */
+.login-server {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login-server summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+  list-style: none;
+}
+
+.login-server summary::before {
+  content: "▸ ";
+}
+
+.login-server[open] summary::before {
+  content: "▾ ";
+}
+
+.login-server-hint {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+
+.login-server-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.login-server-row .input {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.login-server-reset {
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+
+/* In-app update banner */
+.update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 300;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  width: min(640px, calc(100% - 24px));
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.55);
+  font-size: 13.5px;
+}
+
+.update-banner > span {
+  flex: 1;
+  min-width: 200px;
+  line-height: 1.45;
+}
+
+.update-banner-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.update-banner .btn-ghost {
+  color: #dbe4f5;
+}
+
+.update-banner .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.update-banner-error {
+  width: 100%;
+  margin: 0;
+  color: #fecaca;
+  font-size: 12.5px;
+}
