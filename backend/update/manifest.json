@@ -1,6 +1,6 @@
 {
   "version": "1.0.1",
-  "notes": "Cleaner phone layout, compact cards, better history summary and faster one-tap updates.",
+  "notes": "feat: mobile-first UI polish and v1.0.1 in-app update",
   "url": "/api/update/app.apk/",
-  "publishedAt": "2026-12-26T14:36:38.321Z"
+  "publishedAt": "2026-12-26T14:38:24.183Z"
 }
