@@ -5,6 +5,7 @@ import { defaultApiBase, describeError, getApiBase, setApiBase } from "../api";
 import { useAuth } from "../auth";
 import { EyeIcon, EyeOffIcon, LockIcon, ShieldIcon, UserIcon } from "../icons";
 import { Button, Field } from "../ui";
+import { APP_VERSION } from "../update";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -50,21 +51,35 @@ export function LoginPage() {
 
   return (
     <div className="login-shell">
+      <div className="login-glow login-glow-a" aria-hidden="true" />
+      <div className="login-glow login-glow-b" aria-hidden="true" />
+
       <section className="login-hero">
         <div className="login-brand">
-          <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true">
-            <rect width="64" height="64" rx="16" fill="rgba(255,255,255,0.12)" />
-            <path d="M18 22c0-2.2 1.8-4 4-4h22a4 4 0 0 1 4 4v6H22a4 4 0 0 0-4 4V22z" fill="#7ea6f7" />
+          <svg className="login-logo" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="fl-logo-gradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#4b8bfa" />
+                <stop offset="1" stopColor="#1e4fd0" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="18" fill="url(#fl-logo-gradient)" />
+            <path d="M18 22c0-2.2 1.8-4 4-4h22a4 4 0 0 1 4 4v6H22a4 4 0 0 0-4 4V22z" fill="#bcd2ff" />
             <path d="M18 32a4 4 0 0 1 4-4h26v16a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V32z" fill="#ffffff" />
-            <circle cx="42" cy="38" r="3" fill="#2f6fed" />
+            <circle cx="42" cy="38" r="3" fill="#1e4fd0" />
           </svg>
           <span>Family Ledger</span>
         </div>
         <div className="login-hero-copy">
-          <h1>The family deposit book, now in your pocket.</h1>
+          <span className="login-eyebrow">Family deposit book</span>
+          <h1>
+            Every birr recorded.
+            <br />
+            <em>Every deposit confirmed.</em>
+          </h1>
           <p>
-            Every birr your father gives, recorded in seconds. Every deposit your mother receives, confirmed
-            with one tap.
+            Your father records what he gives, your mother confirms what she receives — in one calm, clear
+            place.
           </p>
           <ul className="login-points">
             <li>
@@ -83,7 +98,7 @@ export function LoginPage() {
         </div>
         <div className="login-hero-card" aria-hidden="true">
           <div className="hero-card-top">
-            <span>Today's deposit</span>
+            <span>Today&apos;s deposit</span>
             <span className="hero-pill">Confirmed</span>
           </div>
           <strong>500.00 ETB</strong>
@@ -97,8 +112,14 @@ export function LoginPage() {
 
       <section className="login-panel">
         <form className="login-card" onSubmit={submit}>
-          <h2>Welcome back</h2>
-          <p className="login-sub">Sign in with the account your family set up for you.</p>
+          <div className="login-card-head">
+            <span className="login-card-badge">
+              <ShieldIcon size={13} />
+              Secure sign in
+            </span>
+            <h2>Welcome back</h2>
+            <p className="login-sub">Sign in with the account your family set up for you.</p>
+          </div>
 
           <Field label="Username" htmlFor="login-username">
             <div className="input-with-icon">
@@ -188,6 +209,7 @@ export function LoginPage() {
             </button>
           </details>
         </form>
+        <p className="login-version">Family Ledger · v{APP_VERSION}</p>
       </section>
     </div>
   );
