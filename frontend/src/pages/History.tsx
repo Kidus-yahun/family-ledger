@@ -181,36 +181,74 @@ export function HistoryPage() {
             <Skeleton className="skeleton-line" />
           </div>
         ) : summary.data && summary.data.rows.length > 0 ? (
-          <div className="table-wrap">
-            <table className="summary-table">
-              <thead>
-                <tr>
-                  <th>Period</th>
-                  <th className="num">Entries</th>
-                  <th className="num">Deposited</th>
-                  <th className="num">Confirmed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.data.rows.map((row) => (
-                  <tr key={row.period_start}>
-                    <td>{row.label}</td>
-                    <td className="num">{row.count}</td>
-                    <td className="num">{money(row.deposited)}</td>
-                    <td className="num">{money(row.confirmed)}</td>
+          <>
+            <div className="summary-cards">
+              {summary.data.rows.map((row) => (
+                <div key={row.period_start} className="summary-card">
+                  <div className="summary-card-top">
+                    <strong className="summary-card-title">{row.label}</strong>
+                    <span className="summary-card-count">{row.count} entries</span>
+                  </div>
+                  <div className="summary-card-nums">
+                    <div className="summary-num">
+                      <span>Deposited</span>
+                      <strong>{money(row.deposited)}</strong>
+                    </div>
+                    <div className="summary-num summary-num-confirmed">
+                      <span>Confirmed</span>
+                      <strong>{money(row.confirmed)}</strong>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <div className="summary-card summary-card-total">
+                <div className="summary-card-top">
+                  <strong className="summary-card-title">Total</strong>
+                  <span className="summary-card-count">{summary.data.totals.count} entries</span>
+                </div>
+                <div className="summary-card-nums">
+                  <div className="summary-num">
+                    <span>Deposited</span>
+                    <strong>{money(summary.data.totals.deposited)}</strong>
+                  </div>
+                  <div className="summary-num summary-num-confirmed">
+                    <span>Confirmed</span>
+                    <strong>{money(summary.data.totals.confirmed)}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="table-wrap summary-table-wrap">
+              <table className="summary-table">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th className="num">Entries</th>
+                    <th className="num">Deposited</th>
+                    <th className="num">Confirmed</th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>Total</td>
-                  <td className="num">{summary.data.totals.count}</td>
-                  <td className="num">{money(summary.data.totals.deposited)}</td>
-                  <td className="num">{money(summary.data.totals.confirmed)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {summary.data.rows.map((row) => (
+                    <tr key={row.period_start}>
+                      <td>{row.label}</td>
+                      <td className="num">{row.count}</td>
+                      <td className="num">{money(row.deposited)}</td>
+                      <td className="num">{money(row.confirmed)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td className="num">{summary.data.totals.count}</td>
+                    <td className="num">{money(summary.data.totals.deposited)}</td>
+                    <td className="num">{money(summary.data.totals.confirmed)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
         ) : (
           <EmptyState
             icon={<DownloadIcon size={22} />}

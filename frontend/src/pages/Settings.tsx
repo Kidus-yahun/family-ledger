@@ -6,6 +6,7 @@ import { useAuth } from "../auth";
 import { initials } from "../components/DepositRow";
 import { AlertIcon, LogOutIcon, LockIcon, ShieldIcon, UserIcon } from "../icons";
 import { Button, Field, useAsync, useToast } from "../ui";
+import { APP_VERSION } from "../update";
 
 export function SettingsPage() {
   const { user, logout } = useAuth();
@@ -177,7 +178,7 @@ export function SettingsPage() {
         <Button variant="secondary" icon={<LogOutIcon size={17} />} onClick={() => void signOut()}>
           Sign out
         </Button>
-        <p className="muted">Family Ledger · v1.0</p>
+        <p className="muted">Family Ledger · v{APP_VERSION}</p>
       </div>
     </div>
   );

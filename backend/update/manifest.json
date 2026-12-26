@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "notes": "ci: publish APK release asset with stable filename",
+  "version": "1.0.1",
+  "notes": "Cleaner phone layout, compact cards, better history summary and faster one-tap updates.",
   "url": "/api/update/app.apk/",
-  "publishedAt": "2026-12-26T14:08:27.288Z"
+  "publishedAt": "2026-12-26T14:36:38.321Z"
 }
